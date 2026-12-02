@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weigh Your Words — a word game where every word is weighed</title>
+<style>
+  :root {
+    --paper: #f7efdd;
+    --ink: #2e2620;
+    --brass: #b8860b;
+    --brass-dark: #8a6508;
+    --green: #2e7d32;
+    --red: #b3261e;
+    --tile: #fff8e6;
+    --tile-used: #e8dcc3;
+    --panel: #fffaf0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #e9dcc0;
+    color: var(--ink);
+    font-family: Georgia, "Times New Roman", serif;
+    min-height: 100vh;
+  }
+  #app {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 18px 22px 30px;
+    background: var(--paper);
+    min-height: 100vh;
+    box-shadow: 0 0 40px rgba(0,0,0,.18);
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 3px double var(--brass);
+    padding-bottom: 8px;
+  }
+  header h1 { font-size: 30px; margin: 0; letter-spacing: 1px; }
+  header h1 .scale-mark { color: var(--brass-dark); }
+  .hud { font-size: 17px; font-weight: bold; white-space: nowrap; }
+  .hud span { margin-left: 16px; }
+  .hud .timer-low { color: var(--red); }
+  h2 { font-size: 26px; margin: 14px 0 6px; }
+  p { font-size: 17px; line-height: 1.45; margin: 8px 0; }
+  .panel {
+    background: var(--panel);
+    border: 2px solid var(--brass);
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin: 14px 0;
+  }
+  .panel h3 { margin: 4px 0 8px; font-size: 19px; }
+  .panel ul { margin: 6px 0; padding-left: 22px; font-size: 16px; line-height: 1.5; }
+  .big-btn {
+    font-family: inherit;
+    font-size: 20px;
+    font-weight: bold;
+    background: var(--brass);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 26px;
+    cursor: pointer;
+    margin: 6px 8px 6px 0;
+  }
+  .big-btn:hover { background: var(--brass-dark); }
+  .big-btn:disabled { background: #b9a06a; cursor: default; }
+  .ghost-btn {
+    font-family: inherit;
+    font-size: 16px;
+    background: transparent;
+    color: var(--brass-dark);
+    border: 2px solid var(--brass);
+    border-radius: 8px;
+    padding: 8px 16px;
+    cursor: pointer;
+    margin: 6px 8px 6px 0;
+  }
+  /* The balance scale */
+  .scale-wrap { text-align: center; margin: 6px 0 2px; }
+  .scale-readout { display: flex; justify-content: space-between; font-size: 19px; font-weight: bold; }
+  .scale-readout .target { color: var(--brass-dark); }
+  .scale-readout .yours { color: var(--green); }
+  .scale-readout .yours.heavy { color: var(--red); }
+  .beam-stage { position: relative; height: 168px; margin: 10px auto 0; width: 560px; max-width: 100%; }
+  .beam {
+    position: absolute; left: 50%; top: 48px;
+    width: 520px; max-width: 100%; height: 10px;
+    margin-left: -260px;
+    background: linear-gradient(#8a6508, #b8860b);
+    border-radius: 5px;
+    transform-origin: 50% 50%;
+    transition: transform .35s ease;
+  }
+  .beam::before {
+    content: ""; position: absolute; left: 50%; top: -48px;
+    width: 10px; height: 48px; margin-left: -5px; background: var(--brass-dark);
+  }
+  .pan {
+    position: absolute; top: 76px;
+    width: 120px; text-align: center;
+    font-size: 15px; font-weight: bold;
+  }
+  .pan.left { left: 0; }
+  .pan.right { right: 0; }
+  .pan .dish {
+    width: 110px; height: 16px; margin: 0 auto 4px;
+    background: #c9a227; border-radius: 0 0 55px 55px;
+    border: 2px solid var(--brass-dark);
+  }
+  .pan .pan-word { font-size: 20px; min-height: 26px; }
+  .fulcrum {
+    width: 0; height: 0; margin: 0 auto;
+    border-left: 26px solid transparent; border-right: 26px solid transparent;
+    border-bottom: 64px solid var(--brass-dark);
+  }
+  /* Rack and typed word */
+  .typed-row { display: flex; gap: 8px; min-height: 76px; align-items: center; justify-content: center; margin: 10px 0 4px; }
+  .slot {
+    width: 62px; height: 70px;
+    border: 2px dashed #a68b4b; border-radius: 8px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #fdf6e3;
+  }
+  .slot .letter { font-size: 34px; font-weight: bold; line-height: 1; }
+  .slot .weight { font-size: 14px; color: var(--brass-dark); }
+  .rack { display: flex; gap: 10px; justify-content: center; margin: 12px 0; flex-wrap: wrap; }
+  .tile {
+    width: 68px; height: 76px;
+    font-family: inherit;
+    background: var(--tile);
+    border: 2px solid var(--brass);
+    border-bottom-width: 5px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .tile:hover { background: #ffefc4; }
+  .tile .letter { font-size: 36px; font-weight: bold; line-height: 1; }
+  .tile .weight { font-size: 14px; color: var(--brass-dark); }
+  .tile.used { background: var(--tile-used); border-color: #c9b98f; opacity: .45; cursor: default; }
+  .actions { text-align: center; margin: 8px 0; }
+  .message { min-height: 30px; font-size: 19px; text-align: center; font-weight: bold; margin: 6px 0; }
+  .message.error { color: var(--red); }
+  .message.success { color: var(--green); }
+  .message.hint { color: #6b5a3a; font-weight: normal; font-style: italic; }
+  .attempts { text-align: center; font-size: 16px; }
+  .attempts .dot { font-size: 20px; color: var(--brass); letter-spacing: 4px; }
+  .attempts .dot.spent { color: #c9b98f; }
+  .timer-bar { height: 10px; background: #e0d3ae; border-radius: 5px; overflow: hidden; margin: 8px 0 2px; }
+  .timer-bar > div { height: 100%; background: var(--green); transition: width 1s linear; }
+  .timer-bar.low > div { background: var(--red); }
+  .score-line { font-size: 19px; text-align: center; }
+  .recap { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 16px; }
+  .recap th, .recap td { border-bottom: 1px solid #d8c89a; padding: 6px 8px; text-align: left; }
+  .help-overlay {
+    position: fixed; inset: 0; background: rgba(46,38,32,.55);
+    display: flex; align-items: center; justify-content: center; z-index: 10;
+  }
+  .help-card {
+    background: var(--panel); border: 3px solid var(--brass); border-radius: 12px;
+    max-width: 620px; margin: 20px; padding: 18px 24px; max-height: 86vh; overflow: auto;
+  }
+  .kbd {
+    background: #eee2c2; border: 1px solid #a68b4b; border-bottom-width: 3px;
+    border-radius: 4px; padding: 1px 7px; font-family: inherit; font-weight: bold;
+  }
+  footer { text-align: center; color: #6b5a3a; font-size: 14px; margin-top: 22px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1><span class="scale-mark">⚖️</span> Weigh Your Words</h1>
+    <div class="hud" id="hud"></div>
+  </header>
+  <main id="screen"></main>
+  <footer>Every word is weighed. No word, no weight, no points. — runs offline, no network.</footer>
+</div>
+<div id="help-slot"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
